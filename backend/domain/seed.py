@@ -1,5 +1,7 @@
 from decimal import Decimal as D
 
+from domain.versioning import ensure_version
+
 
 def seed(conn):
     conn.execute(
@@ -39,3 +41,5 @@ def seed(conn):
                            VALUES (%s,%s,'curator-fixture') ON CONFLICT (frame_ref) DO NOTHING""",
                         (name, kind),
                     )
+    # Freeze the seeded library as reference version 1.
+    ensure_version(conn, "STAGE-GL7", "curator-fixture")

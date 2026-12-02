@@ -11,8 +11,9 @@ class SlideForm(BaseModel):
     reference_stock: bool = False
 
 
-def station(conn, code):
-    row = conn.execute("SELECT * FROM observation_stations WHERE code=%s", (code,)).fetchone()
+def station(conn, code, lock=False):
+    query = "SELECT * FROM observation_stations WHERE code=%s"
+    row = conn.execute(query + (" FOR UPDATE" if lock else ""), (code,)).fetchone()
     if row is None:
         raise DomainError(404, "Fixed slide station not found")
     return row

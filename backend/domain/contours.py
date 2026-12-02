@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from core.errors import DomainError
 from domain.slides import slide, station
+from domain.versioning import ensure_version
 
 
 class ContourForm(BaseModel):
@@ -43,10 +44,14 @@ def observe(conn, code, form, actor):
         raise DomainError(409, "Archived slides have frozen physical evidence")
     if len(read_frames(conn, code)) >= 24:
         raise DomainError(409, "A teaching slide carries at most 24 observations")
-    return conn.execute(
+    row = conn.execute(
         """INSERT INTO droplet_observations
            (frame_ref,slide_code,mount_mark,spread_mm,aspect_ratio,roundness,clipped,captured_by)
            VALUES (%(frame_ref)s,%(slide)s,%(mount_mark)s,%(spread_mm)s,%(aspect_ratio)s,
                    %(roundness)s,%(clipped)s,%(actor)s) RETURNING *""",
         {**form.model_dump(), "slide": code, "actor": actor},
     ).fetchone()
+    if source["reference_stock"] and not form.clipped:
+        # A new reference outline extends the library and starts a new version.
+        ensure_version(conn, source["station_code"], actor)
+    return row
